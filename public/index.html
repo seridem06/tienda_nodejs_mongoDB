@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Tienda · Panel de Gestión</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+  :root{
+    --bg:#0c0e14;
+    --surface:#12151f;
+    --card:#181c28;
+    --border:#252a3a;
+    --accent:#00e5a0;
+    --accent2:#7c6af7;
+    --warn:#f7c948;
+    --danger:#f74848;
+    --text:#e8eaf2;
+    --muted:#5a607a;
+    --mono:'Space Mono',monospace;
+    --sans:'Syne',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden}
+
+  /* SCAN LINES */
+  body::before{
+    content:'';position:fixed;inset:0;pointer-events:none;z-index:999;
+    background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.07) 2px,rgba(0,0,0,.07) 4px);
+  }
+
+  /* SIDEBAR */
+  .sidebar{
+    position:fixed;left:0;top:0;bottom:0;width:220px;
+    background:var(--surface);border-right:1px solid var(--border);
+    display:flex;flex-direction:column;z-index:100;
+  }
+  .logo{
+    padding:28px 20px 20px;border-bottom:1px solid var(--border);
+    font-family:var(--mono);font-size:.7rem;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;
+  }
+  .logo span{display:block;font-size:1.3rem;font-family:var(--sans);font-weight:800;color:var(--text);letter-spacing:-.02em;margin-top:4px}
+  .logo em{color:var(--accent)}
+  .nav{flex:1;padding:16px 0;overflow-y:auto}
+  .nav-section{padding:8px 20px 4px;font-size:.6rem;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;font-family:var(--mono)}
+  .nav-btn{
+    display:flex;align-items:center;gap:10px;width:100%;padding:10px 20px;
+    background:none;border:none;color:var(--muted);cursor:pointer;
+    font-family:var(--sans);font-size:.85rem;font-weight:600;text-align:left;
+    transition:all .18s;border-left:2px solid transparent;
+  }
+  .nav-btn:hover{color:var(--text);background:rgba(255,255,255,.03)}
+  .nav-btn.active{color:var(--accent);border-left-color:var(--accent);background:rgba(0,229,160,.05)}
+  .nav-btn .icon{font-size:1rem;width:18px;text-align:center}
+  .status{padding:16px 20px;border-top:1px solid var(--border);font-family:var(--mono);font-size:.65rem}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;margin-right:6px;box-shadow:0 0 8px var(--accent);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* MAIN */
+  .main{margin-left:220px;padding:32px;min-height:100vh}
+  .page{display:none;animation:fadeIn .3s ease}
+  .page.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* HEADER */
+  .page-header{margin-bottom:28px}
+  .page-header h1{font-size:1.8rem;font-weight:800;letter-spacing:-.03em}
+  .page-header p{color:var(--muted);font-size:.85rem;margin-top:4px;font-family:var(--mono)}
+
+  /* CARDS */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:20px}
+  .card-title{font-size:.75rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-family:var(--mono);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+  .card-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+  /* GRID */
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+
+  /* STAT BOXES */
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;text-align:center}
+  .stat-val{font-size:2rem;font-weight:800;color:var(--accent);font-family:var(--mono)}
+  .stat-label{font-size:.7rem;color:var(--muted);margin-top:4px;letter-spacing:.1em;text-transform:uppercase}
+
+  /* TABLES */
+  .tbl-wrap{overflow-x:auto;border-radius:8px;border:1px solid var(--border)}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:.78rem}
+  thead tr{background:var(--surface)}
+  th{padding:10px 14px;text-align:left;color:var(--muted);font-weight:400;letter-spacing:.1em;text-transform:uppercase;font-size:.65rem;border-bottom:1px solid var(--border)}
+  td{padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:rgba(255,255,255,.02)}
+  .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.65rem;font-weight:700;letter-spacing:.1em}
+  .badge-green{background:rgba(0,229,160,.15);color:var(--accent);border:1px solid rgba(0,229,160,.3)}
+  .badge-warn{background:rgba(247,201,72,.15);color:var(--warn);border:1px solid rgba(247,201,72,.3)}
+  .badge-danger{background:rgba(247,72,72,.15);color:var(--danger);border:1px solid rgba(247,72,72,.3)}
+  .badge-purple{background:rgba(124,106,247,.15);color:var(--accent2);border:1px solid rgba(124,106,247,.3)}
+
+  /* FORMS */
+  .form-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  label{font-size:.65rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);font-family:var(--mono)}
+  input,select{
+    background:var(--surface);border:1px solid var(--border);border-radius:8px;
+    padding:10px 12px;color:var(--text);font-family:var(--mono);font-size:.82rem;
+    outline:none;transition:border-color .2s;
+  }
+  input:focus,select:focus{border-color:var(--accent)}
+  input::placeholder{color:var(--muted)}
+
+  /* BUTTONS */
+  .btn{
+    padding:10px 20px;border-radius:8px;border:none;cursor:pointer;
+    font-family:var(--sans);font-weight:700;font-size:.82rem;letter-spacing:.03em;
+    transition:all .18s;display:inline-flex;align-items:center;gap:7px;
+  }
+  .btn-primary{background:var(--accent);color:#0c0e14}
+  .btn-primary:hover{background:#00ffb3;transform:translateY(-1px)}
+  .btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+  .btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-warn{background:var(--warn);color:#0c0e14}
+  .btn-warn:hover{background:#ffd84d}
+  .btn-danger{background:var(--danger);color:#fff}
+  .btn-danger:hover{background:#ff6b6b}
+  .btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important}
+
+  /* PRODUCTOS EN PEDIDO */
+  .prod-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+  .prod-item{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px}
+  .prod-item select{flex:1}
+  .prod-item input{width:80px}
+  .btn-sm{padding:5px 10px;font-size:.75rem}
+
+  /* ALERT */
+  .alert{
+    padding:12px 16px;border-radius:8px;font-family:var(--mono);font-size:.78rem;
+    margin-top:12px;border-left:3px solid;
+  }
+  .alert-ok{background:rgba(0,229,160,.1);border-color:var(--accent);color:var(--accent)}
+  .alert-err{background:rgba(247,72,72,.1);border-color:var(--danger);color:var(--danger)}
+  .alert-warn{background:rgba(247,201,72,.1);border-color:var(--warn);color:var(--warn)}
+
+  /* LOADING */
+  .loader{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* EMPTY */
+  .empty{text-align:center;padding:40px;color:var(--muted);font-family:var(--mono);font-size:.8rem}
+  .empty-icon{font-size:2rem;margin-bottom:8px}
+
+  /* RESPONSIVE */
+  @media(max-width:900px){
+    .sidebar{width:60px}
+    .logo span,.logo em,.nav-section,.nav-btn span,.status{display:none}
+    .nav-btn{justify-content:center;padding:12px}
+    .main{margin-left:60px;padding:20px}
+    .grid-2,.grid-3{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="logo">
+    <div>Sistema</div>
+    <span>T<em>ienda</em></span>
+  </div>
+  <div class="nav">
+    <div class="nav-section">General</div>
+    <button class="nav-btn active" onclick="go('dashboard')">
+      <span class="icon">⬡</span><span>Dashboard</span>
+    </button>
+    <button class="nav-btn" onclick="go('seed')">
+      <span class="icon">⚡</span><span>Seed / Reset</span>
+    </button>
+
+    <div class="nav-section" style="margin-top:12px">Datos</div>
+    <button class="nav-btn" onclick="go('clientes')">
+      <span class="icon">◎</span><span>Clientes</span>
+    </button>
+    <button class="nav-btn" onclick="go('productos')">
+      <span class="icon">▣</span><span>Productos</span>
+    </button>
+    <button class="nav-btn" onclick="go('pedidos')">
+      <span class="icon">◈</span><span>Pedidos</span>
+    </button>
+
+    <div class="nav-section" style="margin-top:12px">Consultas</div>
+    <button class="nav-btn" onclick="go('frecuentes')">
+      <span class="icon">★</span><span>Frecuentes</span>
+    </button>
+    <button class="nav-btn" onclick="go('stock')">
+      <span class="icon">⚠</span><span>Stock Crítico</span>
+    </button>
+    <button class="nav-btn" onclick="go('ciudad')">
+      <span class="icon">◉</span><span>Por Ciudad</span>
+    </button>
+    <button class="nav-btn" onclick="go('ticket')">
+      <span class="icon">Ø</span><span>Ticket Promedio</span>
+    </button>
+
+    <div class="nav-section" style="margin-top:12px">Acciones</div>
+    <button class="nav-btn" onclick="go('nuevo-pedido')">
+      <span class="icon">+</span><span>Nuevo Pedido</span>
+    </button>
+    <button class="nav-btn" onclick="go('masivo')">
+      <span class="icon">↻</span><span>Actualiz. Masiva</span>
+    </button>
+  </div>
+  <div class="status"><span class="dot"></span>MongoDB · tienda</div>
+</nav>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- DASHBOARD -->
+  <section id="p-dashboard" class="page active">
+    <div class="page-header">
+      <h1>Dashboard</h1>
+      <p>// resumen del sistema de gestión</p>
+    </div>
+    <div class="grid-3" id="stats-grid">
+      <div class="stat"><div class="stat-val" id="cnt-cli">—</div><div class="stat-label">Clientes</div></div>
+      <div class="stat"><div class="stat-val" id="cnt-prod">—</div><div class="stat-label">Productos</div></div>
+      <div class="stat"><div class="stat-val" id="cnt-ped">—</div><div class="stat-label">Pedidos</div></div>
+    </div>
+    <div class="grid-2" style="margin-top:20px">
+      <div class="card">
+        <div class="card-title">Últimos Pedidos</div>
+        <div id="dash-pedidos"><div class="empty"><div class="empty-icon">◈</div>Sin datos</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Productos con Stock Crítico</div>
+        <div id="dash-stock"><div class="empty"><div class="empty-icon">⚠</div>Sin datos</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SEED -->
+  <section id="p-seed" class="page">
+    <div class="page-header">
+      <h1>Seed / Reset</h1>
+      <p>// inserta datos de prueba y reinicia la base de datos</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Datos de Prueba</div>
+      <p style="color:var(--muted);font-size:.85rem;margin-bottom:16px;line-height:1.6">
+        Esta acción <strong style="color:var(--warn)">eliminará todos los datos existentes</strong> e insertará:<br>
+        5 clientes · 5 productos · 3 pedidos de muestra.
+      </p>
+      <button class="btn btn-warn" onclick="seed()">⚡ Insertar Datos de Prueba</button>
+      <div id="seed-result"></div>
+    </div>
+  </section>
+
+  <!-- CLIENTES -->
+  <section id="p-clientes" class="page">
+    <div class="page-header">
+      <h1>Clientes</h1>
+      <p>// gestión de clientes registrados</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Nuevo Cliente</div>
+      <div class="form-row">
+        <div class="field"><label>Nombre</label><input id="c-nombre" placeholder="Ana Quispe"/></div>
+        <div class="field"><label>Correo</label><input id="c-correo" placeholder="ana@mail.com" type="email"/></div>
+        <div class="field"><label>Ciudad</label><input id="c-ciudad" placeholder="Lima"/></div>
+        <div class="field"><label>Edad</label><input id="c-edad" placeholder="28" type="number"/></div>
+      </div>
+      <button class="btn btn-primary" onclick="crearCliente()">+ Agregar Cliente</button>
+      <div id="cliente-result"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Lista de Clientes</div>
+      <button class="btn btn-ghost" style="margin-bottom:14px;font-size:.75rem" onclick="cargarClientes()">↻ Actualizar</button>
+      <div class="tbl-wrap" id="tabla-clientes"><div class="empty"><div class="empty-icon">◎</div>Cargando...</div></div>
+    </div>
+  </section>
+
+  <!-- PRODUCTOS -->
+  <section id="p-productos" class="page">
+    <div class="page-header">
+      <h1>Productos</h1>
+      <p>// inventario y precios</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Nuevo Producto</div>
+      <div class="form-row">
+        <div class="field"><label>Nombre</label><input id="p-nombre" placeholder="Laptop HP"/></div>
+        <div class="field"><label>Precio (S/)</label><input id="p-precio" placeholder="2800" type="number" step="0.01"/></div>
+        <div class="field"><label>Stock</label><input id="p-stock" placeholder="10" type="number"/></div>
+      </div>
+      <button class="btn btn-primary" onclick="crearProducto()">+ Agregar Producto</button>
+      <div id="producto-result"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Inventario</div>
+      <button class="btn btn-ghost" style="margin-bottom:14px;font-size:.75rem" onclick="cargarProductos()">↻ Actualizar</button>
+      <div class="tbl-wrap" id="tabla-productos"><div class="empty"><div class="empty-icon">▣</div>Cargando...</div></div>
+    </div>
+  </section>
+
+  <!-- PEDIDOS -->
+  <section id="p-pedidos" class="page">
+    <div class="page-header">
+      <h1>Pedidos</h1>
+      <p>// historial de órdenes</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Todos los Pedidos</div>
+      <button class="btn btn-ghost" style="margin-bottom:14px;font-size:.75rem" onclick="cargarPedidos()">↻ Actualizar</button>
+      <div id="tabla-pedidos"><div class="empty"><div class="empty-icon">◈</div>Cargando...</div></div>
+    </div>
+  </section>
+
+  <!-- FRECUENTES -->
+  <section id="p-frecuentes" class="page">
+    <div class="page-header">
+      <h1>Clientes Frecuentes</h1>
+      <p>// clientes con 2 o más pedidos</p>
+    </div>
+    <div class="card">
+      <button class="btn btn-primary" onclick="cargarFrecuentes()">▶ Ejecutar Consulta</button>
+      <div id="tabla-frecuentes" style="margin-top:16px"></div>
+    </div>
+  </section>
+
+  <!-- STOCK -->
+  <section id="p-stock" class="page">
+    <div class="page-header">
+      <h1>Stock Crítico</h1>
+      <p>// productos con stock menor a 5 unidades</p>
+    </div>
+    <div class="card">
+      <button class="btn btn-danger" onclick="cargarStock()">▶ Ver Stock Crítico</button>
+      <div id="tabla-stock" style="margin-top:16px"></div>
+    </div>
+  </section>
+
+  <!-- CIUDAD -->
+  <section id="p-ciudad" class="page">
+    <div class="page-header">
+      <h1>Pedidos por Ciudad</h1>
+      <p>// filtra pedidos según ciudad del cliente</p>
+    </div>
+    <div class="card">
+      <div class="form-row" style="max-width:320px">
+        <div class="field"><label>Ciudad</label><input id="inp-ciudad" placeholder="Lima"/></div>
+      </div>
+      <button class="btn btn-primary" onclick="cargarPorCiudad()">▶ Buscar</button>
+      <div id="tabla-ciudad" style="margin-top:16px"></div>
+    </div>
+  </section>
+
+  <!-- TICKET -->
+  <section id="p-ticket" class="page">
+    <div class="page-header">
+      <h1>Ticket Promedio</h1>
+      <p>// gasto promedio por cliente</p>
+    </div>
+    <div class="card">
+      <div class="form-row" style="max-width:320px">
+        <div class="field">
+          <label>Cliente</label>
+          <select id="sel-cliente-ticket"><option value="">— seleccionar —</option></select>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="cargarTicket()">▶ Calcular</button>
+      <div id="ticket-result" style="margin-top:16px"></div>
+    </div>
+  </section>
+
+  <!-- NUEVO PEDIDO -->
+  <section id="p-nuevo-pedido" class="page">
+    <div class="page-header">
+      <h1>Nuevo Pedido</h1>
+      <p>// registrar con validación de stock</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Datos del Pedido</div>
+      <div class="form-row" style="max-width:340px">
+        <div class="field">
+          <label>Cliente</label>
+          <select id="sel-cliente-pedido"><option value="">— seleccionar —</option></select>
+        </div>
+      </div>
+      <div class="card-title" style="margin-top:16px">Productos</div>
+      <div class="prod-list" id="prod-list">
+        <div class="prod-item">
+          <select class="prod-select"><option value="">— producto —</option></select>
+          <input class="prod-qty" type="number" min="1" value="1" placeholder="Qty"/>
+          <button class="btn btn-ghost btn-sm" onclick="removerProd(this)">✕</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-ghost" onclick="agregarProdRow()">+ Añadir Producto</button>
+        <button class="btn btn-primary" onclick="crearPedido()">✓ Confirmar Pedido</button>
+      </div>
+      <div id="pedido-result"></div>
+    </div>
+  </section>
+
+  <!-- MASIVO -->
+  <section id="p-masivo" class="page">
+    <div class="page-header">
+      <h1>Actualización Masiva</h1>
+      <p>// cambiar ciudad de todos los clientes de Arequipa → Lima</p>
+    </div>
+    <div class="card">
+      <p style="color:var(--muted);font-size:.85rem;margin-bottom:16px;line-height:1.6">
+        Esta operación actualizará <strong style="color:var(--warn)">todos los clientes</strong> cuya ciudad sea
+        <strong style="color:var(--accent2)">Arequipa</strong> y la cambiará a
+        <strong style="color:var(--accent)">Lima</strong>.
+      </p>
+      <button class="btn btn-warn" onclick="actualizarMasivo()">↻ Ejecutar Actualización</button>
+      <div id="masivo-result"></div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+const API = '';
+
+// ─── NAVEGACIÓN ───────────────────────────────────────────────────────────────
+function go(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('p-'+id).classList.add('active');
+  event?.currentTarget?.classList?.add('active');
+
+  // Carga automática según página
+  if(id==='dashboard') loadDashboard();
+  if(id==='clientes'){cargarClientes();cargarSelectClientes();}
+  if(id==='productos') cargarProductos();
+  if(id==='pedidos') cargarPedidos();
+  if(id==='ticket') cargarSelectClientes('sel-cliente-ticket');
+  if(id==='nuevo-pedido'){cargarSelectClientes('sel-cliente-pedido');cargarSelectProductos();}
+}
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+async function api(path,opts={}){
+  const r=await fetch(API+path,{headers:{'Content-Type':'application/json'},...opts});
+  return r.json();
+}
+function fmt(n){return new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}).format(n)}
+function fmtDate(d){return new Date(d).toLocaleDateString('es-PE',{day:'2-digit',month:'short',year:'numeric'})}
+function alert$(el,msg,type='ok'){
+  document.getElementById(el).innerHTML=`<div class="alert alert-${type}">${msg}</div>`;
+}
+function tableWrap(html){return`<div class="tbl-wrap">${html}</div>`}
+
+// ─── DASHBOARD ───────────────────────────────────────────────────────────────
+async function loadDashboard(){
+  const [cli,prod,ped,stock]=await Promise.all([
+    api('/api/clientes'),api('/api/productos'),api('/api/pedidos'),
+    api('/api/consultas/stock-critico')
+  ]);
+  document.getElementById('cnt-cli').textContent=cli.length||0;
+  document.getElementById('cnt-prod').textContent=prod.length||0;
+  document.getElementById('cnt-ped').textContent=ped.length||0;
+
+  // Últimos 3 pedidos
+  const last=ped.slice(-3).reverse();
+  document.getElementById('dash-pedidos').innerHTML=last.length?tableWrap(`
+    <table><thead><tr><th>Cliente</th><th>Fecha</th><th>Prods</th></tr></thead><tbody>
+    ${last.map(p=>`<tr>
+      <td>${p.idCliente?.nombre||'—'}</td>
+      <td>${fmtDate(p.fecha)}</td>
+      <td><span class="badge badge-purple">${p.productos.length}</span></td>
+    </tr>`).join('')}</tbody></table>`):`<div class="empty"><div>◈</div>Sin pedidos</div>`;
+
+  // Stock crítico
+  document.getElementById('dash-stock').innerHTML=stock.length?tableWrap(`
+    <table><thead><tr><th>Producto</th><th>Stock</th></tr></thead><tbody>
+    ${stock.map(p=>`<tr>
+      <td>${p.nombre}</td>
+      <td><span class="badge badge-danger">${p.stock}</span></td>
+    </tr>`).join('')}</tbody></table>`):`<div class="empty"><div>✓</div>Sin críticos</div>`;
+}
+
+// ─── SEED ─────────────────────────────────────────────────────────────────────
+async function seed(){
+  const r=await api('/api/seed',{method:'POST'});
+  alert$('seed-result',r.ok?'✓ '+r.mensaje:'✗ '+r.error,r.ok?'ok':'err');
+}
+
+// ─── CLIENTES ─────────────────────────────────────────────────────────────────
+async function cargarClientes(){
+  const data=await api('/api/clientes');
+  document.getElementById('tabla-clientes').innerHTML=data.length?tableWrap(`
+    <table><thead><tr><th>Nombre</th><th>Correo</th><th>Ciudad</th><th>Edad</th></tr></thead><tbody>
+    ${data.map(c=>`<tr>
+      <td>${c.nombre}</td><td style="color:var(--muted)">${c.correo}</td>
+      <td><span class="badge badge-green">${c.ciudad}</span></td><td>${c.edad}</td>
+    </tr>`).join('')}</tbody></table>`):`<div class="empty"><div>◎</div>Sin clientes</div>`;
+}
+
+async function crearCliente(){
+  const body={
+    nombre:document.getElementById('c-nombre').value,
+    correo:document.getElementById('c-correo').value,
+    ciudad:document.getElementById('c-ciudad').value,
+    edad:+document.getElementById('c-edad').value
+  };
+  const r=await api('/api/clientes',{method:'POST',body:JSON.stringify(body)});
+  alert$('cliente-result',r.ok?`✓ Cliente "${r.cliente.nombre}" creado.`:'✗ '+r.error,r.ok?'ok':'err');
+  if(r.ok) cargarClientes();
+}
+
+async function cargarSelectClientes(id='sel-cliente-ticket'){
+  const data=await api('/api/clientes');
+  const sel=document.getElementById(id);
+  if(!sel)return;
+  const prev=sel.value;
+  sel.innerHTML='<option value="">— seleccionar —</option>'+data.map(c=>`<option value="${c._id}">${c.nombre}</option>`).join('');
+  if(prev) sel.value=prev;
+}
+
+// ─── PRODUCTOS ───────────────────────────────────────────────────────────────
+async function cargarProductos(){
+  const data=await api('/api/productos');
+  document.getElementById('tabla-productos').innerHTML=data.length?tableWrap(`
+    <table><thead><tr><th>Nombre</th><th>Precio</th><th>Stock</th><th>Estado</th></tr></thead><tbody>
+    ${data.map(p=>`<tr>
+      <td>${p.nombre}</td><td>${fmt(p.precio)}</td><td>${p.stock}</td>
+      <td><span class="badge ${p.stock<5?'badge-danger':p.stock<10?'badge-warn':'badge-green'}">${p.stock<5?'CRÍTICO':p.stock<10?'BAJO':'OK'}</span></td>
+    </tr>`).join('')}</tbody></table>`):`<div class="empty"><div>▣</div>Sin productos</div>`;
+}
+
+async function crearProducto(){
+  const body={
+    nombre:document.getElementById('p-nombre').value,
+    precio:+document.getElementById('p-precio').value,
+    stock:+document.getElementById('p-stock').value
+  };
+  const r=await api('/api/productos',{method:'POST',body:JSON.stringify(body)});
+  alert$('producto-result',r.ok?`✓ Producto "${r.producto.nombre}" creado.`:'✗ '+r.error,r.ok?'ok':'err');
+  if(r.ok) cargarProductos();
+}
+
+async function cargarSelectProductos(){
+  const data=await api('/api/productos');
+  document.querySelectorAll('.prod-select').forEach(sel=>{
+    sel.innerHTML='<option value="">— producto —</option>'+data.map(p=>`<option value="${p._id}">${p.nombre} (stock: ${p.stock})</option>`).join('');
+  });
+}
+
+// ─── PEDIDOS ─────────────────────────────────────────────────────────────────
+async function cargarPedidos(){
+  const data=await api('/api/pedidos');
+  if(!data.length){document.getElementById('tabla-pedidos').innerHTML=`<div class="empty"><div>◈</div>Sin pedidos</div>`;return;}
+  document.getElementById('tabla-pedidos').innerHTML=data.map(p=>`
+    <div class="card" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div>
+          <strong>${p.idCliente?.nombre||'—'}</strong>
+          <span class="badge badge-purple" style="margin-left:8px">${p.idCliente?.ciudad||'—'}</span>
+        </div>
+        <span style="color:var(--muted);font-family:var(--mono);font-size:.72rem">${fmtDate(p.fecha)}</span>
+      </div>
+      ${tableWrap(`<table><thead><tr><th>Producto</th><th>Precio</th><th>Cantidad</th><th>Subtotal</th></tr></thead><tbody>
+      ${p.productos.map(i=>`<tr>
+        <td>${i.idProducto?.nombre||'—'}</td>
+        <td>${fmt(i.idProducto?.precio||0)}</td>
+        <td>${i.cantidad}</td>
+        <td>${fmt((i.idProducto?.precio||0)*i.cantidad)}</td>
+      </tr>`).join('')}
+      </tbody></table>`)}
+      <div style="text-align:right;margin-top:8px;font-family:var(--mono);color:var(--accent)">
+        Total: ${fmt(p.productos.reduce((a,i)=>a+(i.idProducto?.precio||0)*i.cantidad,0))}
+      </div>
+    </div>`).join('');
+}
+
+// ─── CASO 1: FRECUENTES ───────────────────────────────────────────────────────
+async function cargarFrecuentes(){
+  const data=await api('/api/consultas/clientes-frecuentes');
+  document.getElementById('tabla-frecuentes').innerHTML=data.length?tableWrap(`
+    <table><thead><tr><th>Nombre</th><th>Correo</th><th>Ciudad</th><th>Pedidos</th></tr></thead><tbody>
+    ${data.map(c=>`<tr>
+      <td><strong>${c.nombre}</strong></td><td style="color:var(--muted)">${c.correo}</td>
+      <td>${c.ciudad}</td>
+      <td><span class="badge badge-green">★ ${c.totalPedidos}</span></td>
+    </tr>`).join('')}</tbody></table>`):`<div class="empty"><div>★</div>Ningún cliente con 2+ pedidos</div>`;
+}
+
+// ─── CASO 2: STOCK CRÍTICO ────────────────────────────────────────────────────
+async function cargarStock(){
+  const data=await api('/api/consultas/stock-critico');
+  document.getElementById('tabla-stock').innerHTML=data.length?tableWrap(`
+    <table><thead><tr><th>Producto</th><th>Stock Disponible</th></tr></thead><tbody>
+    ${data.map(p=>`<tr>
+      <td>${p.nombre}</td>
+      <td><span class="badge badge-danger">⚠ ${p.stock}</span></td>
+    </tr>`).join('')}</tbody></table>`):`<div class="empty"><div>✓</div>Todos los productos tienen stock suficiente</div>`;
+}
+
+// ─── CASO 3: POR CIUDAD ───────────────────────────────────────────────────────
+async function cargarPorCiudad(){
+  const ciudad=document.getElementById('inp-ciudad').value.trim();
+  if(!ciudad)return;
+  const data=await api(`/api/consultas/pedidos-por-ciudad/${encodeURIComponent(ciudad)}`);
+  document.getElementById('tabla-ciudad').innerHTML=data.length?data.map(p=>`
+    <div class="card" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span><strong>${p.idCliente?.nombre}</strong> · <span class="badge badge-green">${ciudad}</span></span>
+        <span style="color:var(--muted);font-family:var(--mono);font-size:.72rem">${fmtDate(p.fecha)}</span>
+      </div>
+      ${tableWrap(`<table><thead><tr><th>Producto</th><th>Cantidad</th></tr></thead><tbody>
+      ${p.productos.map(i=>`<tr><td>${i.idProducto?.nombre||'—'}</td><td>${i.cantidad}</td></tr>`).join('')}
+      </tbody></table>`)}
+    </div>`).join(''):`<div class="empty"><div>◉</div>Sin pedidos para "${ciudad}"</div>`;
+}
+
+// ─── CASO 4: TICKET PROMEDIO ──────────────────────────────────────────────────
+async function cargarTicket(){
+  const id=document.getElementById('sel-cliente-ticket').value;
+  if(!id)return;
+  const data=await api(`/api/consultas/ticket-promedio/${id}`);
+  document.getElementById('ticket-result').innerHTML=`
+    <div class="grid-3">
+      <div class="stat"><div class="stat-val">${fmt(data.promedio)}</div><div class="stat-label">Ticket Promedio</div></div>
+      <div class="stat"><div class="stat-val">${data.totalPedidos}</div><div class="stat-label">Total Pedidos</div></div>
+      <div class="stat"><div class="stat-val">${fmt(data.totales?.reduce((a,b)=>a+b,0)||0)}</div><div class="stat-label">Gasto Total</div></div>
+    </div>
+    ${data.totales?.length?`<div style="margin-top:12px;font-family:var(--mono);font-size:.75rem;color:var(--muted)">
+    Pedidos individuales: ${data.totales.map(t=>fmt(t)).join(' · ')}</div>`:''}`;
+}
+
+// ─── NUEVO PEDIDO ────────────────────────────────────────────────────────────
+function agregarProdRow(){
+  const row=document.createElement('div');
+  row.className='prod-item';
+  row.innerHTML=`<select class="prod-select"><option value="">— producto —</option></select>
+    <input class="prod-qty" type="number" min="1" value="1"/>
+    <button class="btn btn-ghost btn-sm" onclick="removerProd(this)">✕</button>`;
+  document.getElementById('prod-list').appendChild(row);
+  cargarSelectProductos();
+}
+function removerProd(btn){
+  const list=document.getElementById('prod-list');
+  if(list.children.length>1) btn.closest('.prod-item').remove();
+}
+async function crearPedido(){
+  const idCliente=document.getElementById('sel-cliente-pedido').value;
+  if(!idCliente){alert$('pedido-result','Selecciona un cliente.','err');return;}
+  const rows=[...document.querySelectorAll('.prod-item')];
+  const productos=rows.map(r=>({
+    idProducto:r.querySelector('.prod-select').value,
+    cantidad:+r.querySelector('.prod-qty').value
+  })).filter(p=>p.idProducto&&p.cantidad>0);
+  if(!productos.length){alert$('pedido-result','Agrega al menos un producto.','err');return;}
+  const r=await api('/api/pedidos',{method:'POST',body:JSON.stringify({idCliente,productos})});
+  alert$('pedido-result',r.ok?`✓ Pedido registrado correctamente.`:'✗ '+r.error,r.ok?'ok':'err');
+  if(r.ok) cargarSelectProductos();
+}
+
+// ─── ACTUALIZACIÓN MASIVA ────────────────────────────────────────────────────
+async function actualizarMasivo(){
+  const r=await api('/api/clientes/arequipa-a-lima',{method:'PATCH'});
+  alert$('masivo-result',r.ok?`✓ ${r.mensaje}`:'✗ '+r.error,r.ok?'ok':'err');
+}
+
+// ─── INICIO ───────────────────────────────────────────────────────────────────
+loadDashboard();
+</script>
+</body>
+</html>
